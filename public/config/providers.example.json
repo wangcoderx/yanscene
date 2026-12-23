@@ -1,0 +1,56 @@
+{
+  "providers": [
+    {
+      "id": "doubao-seedream",
+      "name": "豆包 Seedream",
+      "type": "doubao-seedream",
+      "baseUrl": "https://ark.cn-beijing.volces.com/api/v3/images/generations",
+      "model": "从火山方舟控制台复制 Model ID 或 Endpoint ID",
+      "apiKey": "",
+      "persistSecret": false,
+      "enabled": true,
+      "customHeaders": "{}",
+      "customBodyTemplate": "{}",
+      "settings": {
+        "doubao": {
+          "modelSeries": "seedream-5-pro",
+          "sizeMode": "preset",
+          "resolution": "2K",
+          "customSize": "2048x2048",
+          "optimizePromptMode": "standard",
+          "outputFormat": "jpeg",
+          "responseFormat": "url",
+          "sequentialImageGeneration": "disabled",
+          "maxImages": 4,
+          "stream": false,
+          "webSearch": false,
+          "watermark": true
+        }
+      }
+    },
+    {
+      "id": "gemini-image",
+      "name": "Gemini Image",
+      "type": "gemini",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1/models/{model}:generateContent",
+      "model": "gemini-3.1-flash-image",
+      "apiKey": "",
+      "persistSecret": false,
+      "enabled": true,
+      "customHeaders": "{}",
+      "customBodyTemplate": "{}"
+    },
+    {
+      "id": "company-gateway",
+      "name": "企业图像网关",
+      "type": "openai-compatible",
+      "baseUrl": "https://gateway.example.com/v1/images/generations",
+      "model": "your-image-model",
+      "apiKey": "",
+      "persistSecret": false,
+      "enabled": true,
+      "customHeaders": "{\"X-Workspace\":\"yanscene\"}",
+      "customBodyTemplate": "{\"quality\":\"high\"}"
+    }
+  ]
+}

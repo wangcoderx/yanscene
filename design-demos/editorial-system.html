@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>谐影 · 编辑出版物式创作台</title>
+  <!--
+    ASSUMPTIONS / DESIGN NOTES
+    1. This is a 1440×900 desktop concept, optimized for a one-metre viewing distance.
+    2. The interface uses the fixed clap / 客来铺 teaching example from docs/design-spec.md.
+    3. No imagery is necessary: the content is a word workshop, so typography, proof marks,
+       ruled paper and source-labelled prompt fragments are the meaningful visual material.
+    4. "Pentagram" is treated as a level of editorial-system ambition, not as copied brand assets.
+    5. Generation is intentionally blocked by an honest "API 未配置" state; Dry Run remains usable.
+  -->
+  <style>
+    :root {
+      --paper: #f3eedf;
+      --paper-deep: #e7dfca;
+      --paper-light: #fffdf5;
+      --ink: #171714;
+      --ink-soft: #57534b;
+      --red: #d83527;
+      --red-dark: #a82219;
+      --green: #245b45;
+      --yellow: #f2d74b;
+      --rule: rgba(23, 23, 20, .28);
+      --fine-rule: rgba(23, 23, 20, .13);
+      --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --serif: "Bodoni 72", Didot, "Songti SC", "STSong", serif;
+      --mono: "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #cbc4b4;
+      color: var(--ink);
+      font-family: var(--sans);
+    }
+
+    button, input { font: inherit; }
+
+    button {
+      color: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--yellow);
+      outline-offset: 3px;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      min-width: 1024px;
+      min-height: 700px;
+      display: grid;
+      grid-template-columns: 184px minmax(590px, 1fr) 374px;
+      grid-template-rows: 72px minmax(0, 1fr) 54px;
+      grid-template-areas:
+        "mast mast mast"
+        "rail work recipe"
+        "rail foot foot";
+      background:
+        linear-gradient(rgba(23,23,20,.026) 1px, transparent 1px),
+        var(--paper);
+      background-size: 100% 24px;
+      border: 1px solid var(--ink);
+    }
+
+    .masthead {
+      grid-area: mast;
+      display: grid;
+      grid-template-columns: 184px 1fr auto;
+      align-items: stretch;
+      background: var(--ink);
+      color: var(--paper-light);
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 17px;
+      border-right: 1px solid rgba(255,255,255,.3);
+    }
+
+    .brand-seal {
+      width: 33px;
+      height: 33px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      background: var(--red);
+      color: #fff;
+      font-family: "Kaiti SC", "STKaiti", serif;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 21px;
+      letter-spacing: .04em;
+      white-space: nowrap;
+    }
+
+    .mast-title {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      padding: 0 24px;
+    }
+
+    .mast-title strong {
+      font-family: var(--serif);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+    }
+
+    .mast-title span {
+      color: #bdb9ad;
+      font-size: 11px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    .mast-meta {
+      display: flex;
+      align-items: center;
+      border-left: 1px solid rgba(255,255,255,.3);
+    }
+
+    .edition, .operator {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .operator { background: var(--red); color: #fff; }
+
+    .rail {
+      grid-area: rail;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--paper-deep);
+      border-right: 1px solid var(--ink);
+    }
+
+    .rail-label {
+      padding: 19px 17px 12px;
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    .nav-item {
+      min-height: 50px;
+      display: grid;
+      grid-template-columns: 23px 1fr;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 0 16px;
+      border: 0;
+      border-top: 1px solid var(--rule);
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: background .16s ease, color .16s ease;
+    }
+
+    .nav-item:last-of-type { border-bottom: 1px solid var(--rule); }
+    .nav-item:hover { background: rgba(255,255,255,.34); }
+    .nav-item.active { background: var(--red); color: #fff; }
+    .nav-num { font-family: var(--mono); font-size: 10px; opacity: .7; }
+    .nav-text { font-size: 13px; font-weight: 650; letter-spacing: .03em; }
+
+    .rail-note {
+      position: relative;
+      margin: auto 15px 16px;
+      padding: 14px 13px 12px;
+      border-top: 3px solid var(--ink);
+      background: var(--yellow);
+      transform: rotate(-1.2deg);
+    }
+
+    .rail-note::before {
+      content: "教研批注";
+      display: block;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .12em;
+    }
+
+    .rail-note p {
+      margin: 0;
+      font-family: "Kaiti SC", "STKaiti", serif;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .work {
+      grid-area: work;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ink) transparent;
+      background: rgba(255,253,245,.48);
+    }
+
+    .work-inner { padding: 22px 24px 30px; }
+
+    .folio {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 13px;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 1.5;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+
+    .compiled-state {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .state-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--green);
+      border-radius: 50%;
+      box-shadow: 0 0 0 3px rgba(36,91,69,.15);
+    }
+
+    .word-hero {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(270px, 1fr) 202px;
+      gap: 24px;
+      padding: 14px 0 16px;
+      border-bottom: 4px solid var(--ink);
+    }
+
+    .word-display {
+      position: relative;
+      width: max-content;
+      max-width: 100%;
+      font-family: var(--serif);
+      font-size: clamp(82px, 8.5vw, 128px);
+      font-weight: 700;
+      line-height: .83;
+      letter-spacing: -.065em;
+    }
+
+    .word-display::after {
+      content: "";
+      position: absolute;
+      left: 3%;
+      right: -3%;
+      bottom: -9px;
+      height: 7px;
+      background: var(--red);
+      transform: rotate(-1deg) skewX(-12deg);
+      clip-path: polygon(0 24%, 97% 0, 100% 56%, 3% 100%);
+    }
+
+    .phonetic {
+      display: flex;
+      gap: 17px;
+      align-items: baseline;
+      margin-top: 17px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .phonetic b {
+      padding: 3px 7px;
+      background: var(--ink);
+      color: var(--paper-light);
+      font-weight: 500;
+    }
+
+    .hero-gloss {
+      align-self: end;
+      padding: 0 0 2px 16px;
+      border-left: 1px solid var(--ink);
+    }
+
+    .hero-gloss .cn {
+      margin-bottom: 5px;
+      font-family: var(--serif);
+      font-size: 25px;
+      font-weight: 700;
+    }
+
+    .hero-gloss .en {
+      color: var(--ink-soft);
+      font-family: var(--serif);
+      font-size: 12px;
+      line-height: 1.4;
+      font-style: italic;
+      text-wrap: pretty;
+    }
+
+    .red-proof {
+      position: absolute;
+      top: 8px;
+      right: 13px;
+      color: var(--red);
+      font-family: "Kaiti SC", "STKaiti", serif;
+      font-size: 14px;
+      transform: rotate(4deg);
+    }
+
+    .red-proof::before { content: "↙ "; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 16px 0 9px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 19px;
+      letter-spacing: .01em;
+    }
+
+    .section-head span {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .bridge-table {
+      border-top: 1px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .bridge-row {
+      min-height: 45px;
+      display: grid;
+      grid-template-columns: 42px 82px minmax(0,1fr);
+      align-items: center;
+      border-bottom: 1px solid var(--fine-rule);
+    }
+
+    .bridge-row:last-child { border-bottom: 0; }
+    .bridge-row.hero-row { background: rgba(216,53,39,.055); }
+
+    .bridge-index {
+      align-self: stretch;
+      display: grid;
+      place-items: center;
+      border-right: 1px solid var(--rule);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .bridge-label {
+      padding-left: 12px;
+      color: var(--ink-soft);
+      font-size: 11px;
+      letter-spacing: .08em;
+    }
+
+    .bridge-value {
+      min-width: 0;
+      padding: 8px 12px;
+      font-family: var(--serif);
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .bridge-value strong {
+      color: var(--red);
+      font-size: 21px;
+      letter-spacing: .05em;
+    }
+
+    .director {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .control-group {
+      min-height: 88px;
+      padding: 11px 13px;
+      border-right: 1px solid var(--rule);
+    }
+
+    .control-group:last-child { border-right: 0; }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 11px;
+      font-size: 11px;
+      font-weight: 750;
+    }
+
+    .control-label small {
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 500;
+      text-transform: uppercase;
+    }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .chip {
+      min-height: 30px;
+      padding: 5px 10px;
+      border: 1px solid var(--ink);
+      border-radius: 0;
+      background: transparent;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .chip:hover { background: rgba(242,215,75,.4); }
+    .chip.selected { background: var(--ink); color: #fff; }
+
+    .person-toggle {
+      width: 100%;
+      min-height: 34px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 10px;
+      border: 1px solid var(--ink);
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .switch-track {
+      position: relative;
+      width: 36px;
+      height: 18px;
+      background: var(--ink-soft);
+    }
+
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 12px;
+      height: 12px;
+      background: #fff;
+      transition: transform .18s ease;
+    }
+
+    .person-toggle[aria-pressed="true"] .switch-track { background: var(--green); }
+    .person-toggle[aria-pressed="true"] .switch-track::after { transform: translateX(18px); }
+
+    .recipe {
+      grid-area: recipe;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--paper-light);
+      border-left: 1px solid var(--ink);
+    }
+
+    .recipe-head {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      min-height: 67px;
+      padding: 0 18px;
+      border-bottom: 4px solid var(--ink);
+    }
+
+    .recipe-head h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 22px;
+    }
+
+    .recipe-head button {
+      padding: 7px 9px;
+      border: 1px solid var(--ink);
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 9px;
+      cursor: pointer;
+    }
+
+    .recipe-head button:hover { background: var(--yellow); }
+
+    .source-key {
+      display: flex;
+      gap: 12px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--rule);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: .06em;
+    }
+
+    .key { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 9px; height: 9px; border: 1px solid var(--ink); }
+    .swatch.seed { background: var(--yellow); }
+    .swatch.bridge { background: #e2a19a; }
+    .swatch.director { background: #8bb19d; }
+
+    .recipe-paper {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 19px 22px 84px 42px;
+      scrollbar-width: thin;
+      background:
+        linear-gradient(90deg, transparent 25px, rgba(216,53,39,.28) 25px, rgba(216,53,39,.28) 26px, transparent 26px),
+        repeating-linear-gradient(180deg, transparent 0, transparent 26px, rgba(36,91,69,.11) 27px);
+    }
+
+    .line-num {
+      position: absolute;
+      left: 10px;
+      color: #8a857b;
+      font-family: var(--mono);
+      font-size: 8px;
+    }
+
+    .prompt-copy {
+      margin: 0;
+      font-family: "Songti SC", "STSong", serif;
+      font-size: 14px;
+      line-height: 1.85;
+      text-wrap: pretty;
+    }
+
+    .fragment {
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      padding: 1px 2px;
+      transition: background .16s ease;
+    }
+
+    .fragment.seed { background: rgba(242,215,75,.5); }
+    .fragment.bridge { text-decoration: underline 2px rgba(216,53,39,.55); text-underline-offset: 3px; }
+    .fragment.director { background: rgba(36,91,69,.12); }
+
+    .show-sources .fragment {
+      position: relative;
+      outline: 1px solid currentColor;
+      outline-offset: 1px;
+    }
+
+    .show-sources .fragment::after {
+      content: attr(data-source);
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 3px;
+      background: var(--ink);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 7px;
+      line-height: 13px;
+      vertical-align: 2px;
+    }
+
+    .margin-comment {
+      margin: 18px 0 14px 29px;
+      color: var(--red);
+      font-family: "Kaiti SC", "STKaiti", serif;
+      font-size: 15px;
+      line-height: 1.35;
+      transform: rotate(-1deg);
+    }
+
+    .margin-comment::before {
+      content: "";
+      display: inline-block;
+      width: 28px;
+      margin-right: 7px;
+      border-top: 2px solid var(--red);
+      vertical-align: 5px;
+    }
+
+    .negative {
+      padding: 9px 0;
+      border-top: 1px dashed var(--ink);
+      border-bottom: 1px dashed var(--ink);
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 1.55;
+    }
+
+    .recipe-stamp {
+      position: absolute;
+      right: 18px;
+      bottom: 22px;
+      width: 82px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border: 3px double var(--red);
+      color: var(--red);
+      font-family: "Kaiti SC", "STKaiti", serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      transform: rotate(-7deg);
+      opacity: .9;
+    }
+
+    .recipe-meta {
+      min-height: 64px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--ink);
+    }
+
+    .recipe-meta > div { padding: 9px 13px; }
+    .recipe-meta > div:first-child { border-right: 1px solid var(--ink); }
+    .recipe-meta small {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .recipe-meta strong { font-size: 11px; }
+
+    .footer {
+      grid-area: foot;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: stretch;
+      background: var(--paper-deep);
+      border-top: 1px solid var(--ink);
+    }
+
+    .endpoint {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 20px;
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .endpoint b { color: var(--red-dark); }
+
+    .actions { display: flex; }
+
+    .action {
+      min-width: 126px;
+      border: 0;
+      border-left: 1px solid var(--ink);
+      border-radius: 0;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 760;
+      letter-spacing: .03em;
+      cursor: pointer;
+    }
+
+    .action:hover { background: var(--yellow); }
+    .action.primary { min-width: 178px; background: var(--red); color: #fff; }
+    .action.primary:hover { background: var(--red-dark); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 74px;
+      z-index: 20;
+      min-width: 310px;
+      padding: 12px 16px;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: #fff;
+      font-size: 12px;
+      box-shadow: 8px 8px 0 rgba(216,53,39,.3);
+      transform: translate(-50%, 18px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      place-items: center;
+      background: rgba(23,23,20,.7);
+    }
+
+    .modal.open { display: grid; }
+
+    .modal-card {
+      width: min(500px, calc(100vw - 48px));
+      background: var(--paper-light);
+      border: 1px solid var(--ink);
+      box-shadow: 14px 14px 0 var(--red);
+    }
+
+    .modal-kicker {
+      padding: 12px 18px;
+      background: var(--ink);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .modal-body { padding: 24px; }
+    .modal-body h3 { margin: 0 0 10px; font-family: var(--serif); font-size: 32px; }
+    .modal-body p { margin: 0; font-size: 14px; line-height: 1.65; }
+    .modal-actions { display: flex; justify-content: flex-end; margin-top: 24px; }
+    .modal-actions button {
+      min-height: 42px;
+      padding: 0 17px;
+      border: 1px solid var(--ink);
+      background: var(--yellow);
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 154px minmax(530px, 1fr) 330px; }
+      .masthead { grid-template-columns: 154px 1fr auto; }
+      .edition { display: none; }
+      .word-display { font-size: 78px; }
+      .word-hero { grid-template-columns: 1fr 176px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="谐影英语词汇视觉记忆创作台">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-seal" aria-hidden="true">谐</span>
+        <span class="brand-name">谐影</span>
+      </div>
+      <div class="mast-title">
+        <strong id="pageTitle">创作台</strong>
+        <span>Word-image editorial workshop</span>
+      </div>
+      <div class="mast-meta">
+        <div class="edition">考研英语 / 教研版 01</div>
+        <div class="operator">草稿 014</div>
+      </div>
+    </header>
+
+    <aside class="rail" aria-label="主导航">
+      <div class="rail-label">Contents / 目录</div>
+      <button class="nav-item active" data-label="创作台" aria-current="page">
+        <span class="nav-num">01</span><span class="nav-text">创作台</span>
+      </button>
+      <button class="nav-item" data-label="方案库">
+        <span class="nav-num">02</span><span class="nav-text">方案库</span>
+      </button>
+      <button class="nav-item" data-label="模型接入">
+        <span class="nav-num">03</span><span class="nav-text">模型接入</span>
+      </button>
+      <button class="nav-item" data-label="生成记录">
+        <span class="nav-num">04</span><span class="nav-text">生成记录</span>
+      </button>
+      <button class="nav-item" data-label="合规说明">
+        <span class="nav-num">05</span><span class="nav-text">合规说明</span>
+      </button>
+
+      <aside class="rail-note" aria-label="教研批注">
+        <p>好记的不是译文，<br>是脑海里发生的那一幕。</p>
+      </aside>
+    </aside>
+
+    <section class="work" aria-label="单词与场景编辑区">
+      <div class="work-inner">
+        <div class="folio">
+          <div class="eyebrow">Memory card no. 014<br>Unit / 动作与回应</div>
+          <div class="compiled-state" id="compiledState" aria-live="polite">
+            <span class="state-dot"></span>
+            <span>提示词已编译 · 刚刚</span>
+          </div>
+        </div>
+
+        <section class="word-hero" aria-labelledby="wordHeading">
+          <div>
+            <div class="word-display" id="wordHeading">clap</div>
+            <div class="phonetic"><b>VERB</b><span>/klæp/</span><span>CEFR B1</span></div>
+          </div>
+          <div class="hero-gloss">
+            <div class="cn">鼓掌；鼓掌欢迎</div>
+            <div class="en">strike the hands together to show approval</div>
+          </div>
+          <div class="red-proof">动作要比释义先被记住</div>
+        </section>
+
+        <section aria-labelledby="bridgeTitle">
+          <div class="section-head">
+            <h2 id="bridgeTitle">音义桥接 / Sound-to-Meaning</h2>
+            <span>Source field 01—03</span>
+          </div>
+          <div class="bridge-table">
+            <div class="bridge-row">
+              <div class="bridge-index">01</div>
+              <div class="bridge-label">原义</div>
+              <div class="bridge-value">鼓掌欢迎</div>
+            </div>
+            <div class="bridge-row hero-row">
+              <div class="bridge-index">02</div>
+              <div class="bridge-label">中文谐音</div>
+              <div class="bridge-value"><strong>客来铺</strong></div>
+            </div>
+            <div class="bridge-row">
+              <div class="bridge-index">03</div>
+              <div class="bridge-label">记忆情境</div>
+              <div class="bridge-value">店铺里来了客人，店员鼓掌欢迎。</div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="directorTitle">
+          <div class="section-head">
+            <h2 id="directorTitle">场景导演 / Scene Direction</h2>
+            <span>Click to revise</span>
+          </div>
+          <div class="director">
+            <div class="control-group">
+              <div class="control-label"><span>画面类型</span><small>Style</small></div>
+              <div class="chips" role="group" aria-label="选择画面类型">
+                <button class="chip selected" aria-pressed="true">真实生活</button>
+                <button class="chip" aria-pressed="false">复古印刷</button>
+                <button class="chip" aria-pressed="false">漫画</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <div class="control-label"><span>人物上镜</span><small>Portrait</small></div>
+              <button class="person-toggle" id="personToggle" aria-pressed="false">
+                <span id="personState">关闭 · 无需肖像授权</span>
+                <span class="switch-track" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <aside class="recipe" id="recipePanel" aria-label="提示词配方单">
+      <div class="recipe-head">
+        <h2>提示词配方单</h2>
+        <button id="sourceToggle" aria-pressed="false">显示字段来源</button>
+      </div>
+      <div class="source-key" aria-label="字段来源图例">
+        <span class="key"><i class="swatch seed"></i>单词种子</span>
+        <span class="key"><i class="swatch bridge"></i>谐音桥</span>
+        <span class="key"><i class="swatch director"></i>场景导演</span>
+      </div>
+      <div class="recipe-paper">
+        <span class="line-num" style="top:23px">01</span>
+        <span class="line-num" style="top:77px">03</span>
+        <span class="line-num" style="top:131px">05</span>
+        <p class="prompt-copy">
+          为英语单词 <span class="fragment seed" data-source="单词">clap</span> 制作一张容易记忆的视觉卡。核心意思是<span class="fragment seed" data-source="原义">「鼓掌欢迎」</span>。<br><br>
+          以中文谐音 <span class="fragment bridge" data-source="谐音">「客来铺」</span> 建立记忆桥：<span class="fragment bridge" data-source="情境">店铺里来了客人，店员鼓掌欢迎</span>。<br><br>
+          画面采用<span class="fragment director" id="promptStyle" data-source="画面类型">真实生活场景</span>，气氛<span class="fragment director" data-source="情绪">积极、喜悦、易记</span>；<span class="fragment director" id="promptPerson" data-source="人物策略">人物不上镜</span>。突出「客人来到店铺」与「鼓掌」两个动作之间的因果关系。
+        </p>
+        <div class="margin-comment">别只写「欢乐氛围」——要看得见因果。</div>
+        <div class="negative">NEGATIVE / 避免无关文字、品牌标识、过度夸张表情、模糊手部、阴暗恐怖气氛。</div>
+        <div class="recipe-stamp" id="recipeStamp">已审校</div>
+      </div>
+      <div class="recipe-meta">
+        <div><small>文字策略</small><strong>画面不出现文字</strong></div>
+        <div><small>画幅</small><strong>4 : 3 · 课堂卡片</strong></div>
+      </div>
+    </aside>
+
+    <footer class="footer">
+      <div class="endpoint"><span>MODEL ENDPOINT</span><b>API 未配置</b><span>· 密钥不会写入导出</span></div>
+      <div class="actions">
+        <button class="action" id="dryRun">执行 Dry Run</button>
+        <button class="action" id="recompile">重新编译</button>
+        <button class="action primary" id="generate">生成记忆图</button>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal" id="apiModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-kicker">Generation paused / 生成已暂停</div>
+      <div class="modal-body">
+        <h3 id="modalTitle">先接入模型端点</h3>
+        <p>配方已经可以审阅和导出，但当前没有可用的 API 配置。前往「模型接入」填写 Base URL、模型名与密钥后，再执行生成。</p>
+        <div class="modal-actions"><button id="closeModal">知道了</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const toast = document.getElementById('toast');
+    let toastTimer;
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('visible'), 2200);
+    }
+
+    document.querySelectorAll('.nav-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach((node) => {
+          node.classList.remove('active');
+          node.removeAttribute('aria-current');
+        });
+        item.classList.add('active');
+        item.setAttribute('aria-current', 'page');
+        document.getElementById('pageTitle').textContent = item.dataset.label;
+        if (item.dataset.label !== '创作台') {
+          showToast(`「${item.dataset.label}」已选中 · 此方向稿聚焦创作台主界面`);
+        }
+      });
+    });
+
+    document.querySelectorAll('.chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.chip').forEach((node) => {
+          node.classList.remove('selected');
+          node.setAttribute('aria-pressed', 'false');
+        });
+        chip.classList.add('selected');
+        chip.setAttribute('aria-pressed', 'true');
+        const styleNames = {
+          '真实生活': '真实生活场景',
+          '复古印刷': '复古印刷场景',
+          '漫画': '漫画场景'
+        };
+        document.getElementById('promptStyle').textContent = styleNames[chip.textContent.trim()];
+        document.getElementById('recipeStamp').textContent = '待复核';
+        showToast(`画面类型已改为「${chip.textContent.trim()}」`);
+      });
+    });
+
+    const personToggle = document.getElementById('personToggle');
+    personToggle.addEventListener('click', () => {
+      const active = personToggle.getAttribute('aria-pressed') !== 'true';
+      personToggle.setAttribute('aria-pressed', String(active));
+      document.getElementById('personState').textContent = active ? '开启 · 需要肖像授权' : '关闭 · 无需肖像授权';
+      document.getElementById('promptPerson').textContent = active ? '人物上镜，生成前须确认肖像授权' : '人物不上镜';
+      document.getElementById('recipeStamp').textContent = active ? '待授权' : '待复核';
+      showToast(active ? '人物上镜已开启 · 生成前需完成肖像授权' : '人物上镜已关闭');
+    });
+
+    const sourceToggle = document.getElementById('sourceToggle');
+    sourceToggle.addEventListener('click', () => {
+      const active = sourceToggle.getAttribute('aria-pressed') !== 'true';
+      sourceToggle.setAttribute('aria-pressed', String(active));
+      document.getElementById('recipePanel').classList.toggle('show-sources', active);
+      sourceToggle.textContent = active ? '隐藏字段来源' : '显示字段来源';
+    });
+
+    document.getElementById('dryRun').addEventListener('click', () => {
+      const state = document.getElementById('compiledState');
+      state.innerHTML = '<span class="state-dot"></span><span>Dry Run 检查中…</span>';
+      setTimeout(() => {
+        state.innerHTML = '<span class="state-dot"></span><span>Dry Run 通过 · 无密钥外泄</span>';
+        showToast('Dry Run 完成：字段齐全，提示词可发送');
+      }, 700);
+    });
+
+    document.getElementById('recompile').addEventListener('click', () => {
+      const state = document.getElementById('compiledState');
+      state.innerHTML = '<span class="state-dot"></span><span>正在重新编译…</span>';
+      setTimeout(() => {
+        state.innerHTML = '<span class="state-dot"></span><span>提示词已编译 · 刚刚</span>';
+        document.getElementById('recipeStamp').textContent = personToggle.getAttribute('aria-pressed') === 'true' ? '待授权' : '已审校';
+        showToast('提示词已按当前字段重新编译');
+      }, 620);
+    });
+
+    const apiModal = document.getElementById('apiModal');
+    const closeModal = document.getElementById('closeModal');
+    document.getElementById('generate').addEventListener('click', () => {
+      apiModal.classList.add('open');
+      closeModal.focus();
+    });
+    closeModal.addEventListener('click', () => apiModal.classList.remove('open'));
+    apiModal.addEventListener('click', (event) => {
+      if (event.target === apiModal) apiModal.classList.remove('open');
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') apiModal.classList.remove('open');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>谐影 YanScene · 新粗野主义创作台</title>
+  <style>
+    /*
+      ASSUMPTIONS / DESIGN REASONING
+      - 这是 1440×900 桌面创作台的方向探索，不是生产页面。
+      - 不调用真实模型；「生成」与 Dry Run 只演示队列状态变化。
+      - 不使用人物图片：默认人物不上镜，避免把未授权肖像带进演示。
+      - 新粗野主义服务于“结构可追溯”：粗线 = 字段边界，硬投影 = 可操作层，
+        红/绿/黄 = 输入、编译、执行三段，而不是装饰性随机撞色。
+    */
+
+    :root {
+      --ink: #11110f;
+      --paper: #f6f0df;
+      --paper-2: #fffaf0;
+      --red: #f0442f;
+      --red-dark: #c92e1d;
+      --green: #176b4d;
+      --green-light: #b8e7c4;
+      --yellow: #f4dc35;
+      --blue: #9ac4ee;
+      --muted: #6e6a60;
+      --line: 3px solid var(--ink);
+      --shadow: 6px 6px 0 var(--ink);
+      --shadow-small: 3px 3px 0 var(--ink);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      min-width: 1024px;
+      min-height: 100%;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    body {
+      font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.35;
+      overflow-x: auto;
+    }
+
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 4px double var(--ink);
+      outline-offset: 3px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 226px minmax(0, 1fr);
+      min-height: 900px;
+    }
+
+    .sidebar {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 900px;
+      padding: 22px 18px 18px;
+      background: var(--green);
+      color: var(--paper-2);
+      border-right: var(--line);
+    }
+
+    .brand {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 36px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 54px;
+      height: 54px;
+      background: var(--yellow);
+      color: var(--ink);
+      border: var(--line);
+      box-shadow: var(--shadow-small);
+      font: 900 27px/1 Georgia, "Songti SC", serif;
+      transform: rotate(-3deg);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font: 900 24px/0.95 Georgia, "Songti SC", serif;
+      letter-spacing: -1px;
+    }
+
+    .brand p {
+      margin: 5px 0 0;
+      font: 700 10px/1 ui-monospace, "SFMono-Regular", monospace;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      opacity: .78;
+    }
+
+    .nav-label {
+      margin: 0 7px 9px;
+      font: 800 11px/1 ui-monospace, "SFMono-Regular", monospace;
+      letter-spacing: 1.3px;
+      color: var(--green-light);
+    }
+
+    .nav { display: grid; gap: 8px; }
+
+    .nav button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 11px 12px;
+      border: 2px solid transparent;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      font-weight: 800;
+    }
+
+    .nav button:hover { border-color: var(--paper-2); }
+
+    .nav button.active {
+      background: var(--paper-2);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+      transform: translate(-2px, -2px);
+    }
+
+    .nav-count {
+      min-width: 24px;
+      padding: 2px 5px;
+      background: var(--yellow);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      text-align: center;
+      font: 900 11px/1.2 ui-monospace, monospace;
+    }
+
+    .sidebar-note {
+      margin-top: auto;
+      padding: 12px;
+      background: var(--red);
+      color: var(--ink);
+      border: var(--line);
+      box-shadow: var(--shadow-small);
+    }
+
+    .sidebar-note strong {
+      display: block;
+      margin-bottom: 7px;
+      font: 900 12px/1 ui-monospace, monospace;
+      text-transform: uppercase;
+    }
+
+    .sidebar-note p { margin: 0; font-size: 12px; font-weight: 700; }
+
+    .main { min-width: 0; background: var(--paper); }
+
+    .topbar {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 0 24px;
+      background: var(--yellow);
+      border-bottom: var(--line);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      white-space: nowrap;
+    }
+
+    .crumb strong { font: 900 20px/1 Georgia, "Songti SC", serif; }
+    .crumb span { font: 800 12px/1 ui-monospace, monospace; }
+
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+
+    .api-state {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 10px;
+      background: var(--paper-2);
+      border: 2px solid var(--ink);
+      font: 800 12px/1 ui-monospace, monospace;
+    }
+
+    .api-state::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      background: var(--red);
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+    }
+
+    .ghost-btn,
+    .solid-btn {
+      min-height: 38px;
+      padding: 8px 13px;
+      border: 2px solid var(--ink);
+      background: var(--paper-2);
+      font-weight: 900;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .ghost-btn:hover,
+    .solid-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+    .ghost-btn:active,
+    .solid-btn:active { transform: translate(3px, 3px); box-shadow: none; }
+    .solid-btn { background: var(--red); }
+
+    .workspace {
+      padding: 20px 22px 22px;
+    }
+
+    .headline {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 28px;
+      margin-bottom: 16px;
+    }
+
+    .headline h2 {
+      margin: 0;
+      max-width: 800px;
+      font: 900 clamp(36px, 4vw, 56px)/.88 Georgia, "Songti SC", serif;
+      letter-spacing: -3px;
+      text-wrap: balance;
+    }
+
+    .headline h2 em { color: var(--red); font-style: normal; }
+
+    .headline-meta {
+      padding: 7px 10px;
+      border: 2px solid var(--ink);
+      background: var(--blue);
+      box-shadow: var(--shadow-small);
+      font: 800 11px/1.35 ui-monospace, monospace;
+      text-align: right;
+      transform: rotate(1deg);
+    }
+
+    .work-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, .9fr) minmax(380px, 1.18fr) minmax(280px, .82fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .stack { display: grid; gap: 14px; }
+
+    .panel {
+      background: var(--paper-2);
+      border: var(--line);
+      box-shadow: var(--shadow);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 43px;
+      padding: 8px 12px;
+      border-bottom: var(--line);
+      background: var(--ink);
+      color: var(--paper-2);
+    }
+
+    .panel-head.red { background: var(--red); color: var(--ink); }
+    .panel-head.green { background: var(--green); }
+    .panel-head.blue { background: var(--blue); color: var(--ink); }
+
+    .eyebrow {
+      font: 900 11px/1 ui-monospace, "SFMono-Regular", monospace;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+    }
+
+    .step-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 25px;
+      height: 25px;
+      background: var(--yellow);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      font: 900 12px/1 ui-monospace, monospace;
+    }
+
+    .panel-body { padding: 14px; }
+
+    .word-card {
+      position: relative;
+      padding: 14px 14px 12px;
+      background: var(--red);
+      border: var(--line);
+      overflow: hidden;
+    }
+
+    .word-card::after {
+      content: "CLAP";
+      position: absolute;
+      right: -13px;
+      bottom: -20px;
+      font: 900 82px/.8 Georgia, serif;
+      color: transparent;
+      -webkit-text-stroke: 2px rgba(17,17,15,.22);
+      transform: rotate(-5deg);
+      pointer-events: none;
+    }
+
+    .word-card label,
+    .field label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font: 900 10px/1 ui-monospace, monospace;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .word-card input {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-bottom: 4px solid var(--ink);
+      background: transparent;
+      font: 900 50px/.92 Georgia, serif;
+      letter-spacing: -2px;
+    }
+
+    .word-card input:focus { outline: 0; background: rgba(255,250,240,.23); }
+
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .field { min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+
+    .field input,
+    .field textarea,
+    .field select {
+      width: 100%;
+      min-height: 38px;
+      padding: 9px 10px;
+      border: 2px solid var(--ink);
+      border-radius: 0;
+      background: #fff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .field textarea { min-height: 64px; resize: vertical; }
+
+    .bridge {
+      position: relative;
+      margin-top: 11px;
+      padding: 11px 12px 11px 36px;
+      background: var(--green-light);
+      border: 2px solid var(--ink);
+      font-family: Georgia, "Songti SC", serif;
+      font-weight: 700;
+    }
+
+    .bridge::before {
+      content: "→";
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      font: 900 20px/1 ui-monospace, monospace;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 2px solid var(--ink);
+      margin-bottom: 12px;
+    }
+
+    .segmented button {
+      min-height: 40px;
+      padding: 7px 4px;
+      border: 0;
+      border-right: 2px solid var(--ink);
+      background: #fff;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .segmented button:last-child { border-right: 0; }
+    .segmented button:hover { background: var(--yellow); }
+    .segmented button.selected { background: var(--green); color: #fff; }
+
+    .switch-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 0;
+      border-top: 2px solid var(--ink);
+    }
+
+    .switch-row strong { display: block; font-size: 13px; }
+    .switch-row small { display: block; color: var(--muted); margin-top: 2px; }
+
+    .toggle {
+      width: 70px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      padding: 3px 5px;
+      background: var(--ink);
+      color: #fff;
+      border: 2px solid var(--ink);
+      font: 900 10px/1 ui-monospace, monospace;
+    }
+
+    .toggle::after {
+      content: "";
+      width: 20px;
+      height: 20px;
+      background: var(--red);
+      border: 2px solid var(--paper-2);
+    }
+
+    .toggle.on { justify-content: flex-start; background: var(--green); }
+    .toggle.on::before { content: "ON"; order: 2; }
+    .toggle.on::after { background: var(--yellow); }
+
+    .recipe-intro {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 11px;
+    }
+
+    .recipe-intro h3 {
+      margin: 0 0 3px;
+      font: 900 24px/.95 Georgia, "Songti SC", serif;
+      letter-spacing: -1px;
+    }
+
+    .recipe-intro p { margin: 0; color: var(--muted); font-size: 12px; }
+
+    .trace {
+      display: grid;
+      gap: 7px;
+      counter-reset: trace;
+    }
+
+    .trace-item {
+      counter-increment: trace;
+      display: grid;
+      grid-template-columns: 29px 78px minmax(0, 1fr);
+      align-items: stretch;
+      min-height: 46px;
+      border: 2px solid var(--ink);
+      background: #fff;
+    }
+
+    .trace-item::before {
+      content: counter(trace, decimal-leading-zero);
+      display: grid;
+      place-items: center;
+      background: var(--ink);
+      color: #fff;
+      font: 900 10px/1 ui-monospace, monospace;
+    }
+
+    .trace-label {
+      display: grid;
+      place-items: center start;
+      padding: 6px 8px;
+      border-right: 2px solid var(--ink);
+      background: var(--yellow);
+      font: 900 10px/1.2 ui-monospace, monospace;
+    }
+
+    .trace-text {
+      padding: 7px 9px;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .trace-text mark { padding: 1px 3px; background: var(--green-light); color: inherit; }
+
+    .prompt-box {
+      margin-top: 10px;
+      padding: 12px;
+      min-height: 125px;
+      border: var(--line);
+      background: var(--ink);
+      color: #fff;
+      font: 12px/1.55 ui-monospace, "SFMono-Regular", monospace;
+      white-space: pre-wrap;
+    }
+
+    .prompt-box .token-word { color: #ff7564; font-weight: 900; }
+    .prompt-box .token-bridge { color: #f4dc35; font-weight: 900; }
+    .prompt-box .token-style { color: #93ddb0; font-weight: 900; }
+
+    .recipe-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .compile-btn {
+      min-height: 44px;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      box-shadow: var(--shadow-small);
+      font-weight: 900;
+    }
+
+    .compile-btn:active { transform: translate(3px, 3px); box-shadow: none; }
+
+    .tiny-select {
+      border: 2px solid var(--ink);
+      background: #fff;
+      padding: 0 8px;
+      font: 800 11px ui-monospace, monospace;
+    }
+
+    .status-card { padding: 14px; }
+
+    .job-status {
+      position: relative;
+      overflow: hidden;
+      padding: 12px;
+      border: var(--line);
+      background: var(--green-light);
+    }
+
+    .job-status[data-state="ready"] { background: var(--blue); }
+    .job-status[data-state="running"] { background: var(--yellow); }
+    .job-status[data-state="success"] { background: var(--green-light); }
+
+    .job-kicker { font: 900 10px/1 ui-monospace, monospace; letter-spacing: 1px; }
+
+    .job-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .job-main strong { font: 900 26px/1 Georgia, "Songti SC", serif; }
+
+    .stamp {
+      padding: 5px 7px;
+      border: 3px solid var(--ink);
+      color: var(--ink);
+      font: 900 10px/1 ui-monospace, monospace;
+      transform: rotate(-5deg);
+    }
+
+    .progress {
+      height: 13px;
+      margin-top: 12px;
+      border: 2px solid var(--ink);
+      background: #fff;
+    }
+
+    .progress > span {
+      display: block;
+      width: 0;
+      height: 100%;
+      background: var(--red);
+      transition: width .35s steps(4, end);
+    }
+
+    .queue-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 13px 0 7px;
+      font: 900 11px/1 ui-monospace, monospace;
+      text-transform: uppercase;
+    }
+
+    .queue {
+      border-top: 2px solid var(--ink);
+    }
+
+    .queue-row {
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .queue-id {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      background: var(--red);
+      border: 2px solid var(--ink);
+      font: 900 10px/1 ui-monospace, monospace;
+    }
+
+    .queue-row strong { display: block; font-size: 13px; }
+    .queue-row small { color: var(--muted); font: 10px/1.2 ui-monospace, monospace; }
+
+    .queue-state {
+      padding: 4px 5px;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      font: 900 9px/1 ui-monospace, monospace;
+    }
+
+    .action-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .action-bar button {
+      min-height: 44px;
+      border: 2px solid var(--ink);
+      box-shadow: var(--shadow-small);
+      font-weight: 900;
+    }
+
+    .dry-btn { background: #fff; }
+    .generate-btn { background: var(--red); }
+    .action-bar button:active { transform: translate(3px, 3px); box-shadow: none; }
+
+    .compliance {
+      padding: 10px 11px;
+      border: 2px dashed var(--ink);
+      background: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .compliance strong { font-family: ui-monospace, monospace; }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 20;
+      max-width: 360px;
+      padding: 12px 15px;
+      background: var(--ink);
+      color: #fff;
+      border: 3px solid var(--paper-2);
+      box-shadow: 6px 6px 0 var(--red);
+      font-weight: 800;
+      transform: translateY(120px);
+      opacity: 0;
+      transition: .2s ease;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 196px minmax(0, 1fr); }
+      .sidebar { padding-inline: 13px; }
+      .work-grid { grid-template-columns: minmax(290px, .9fr) minmax(380px, 1.1fr); }
+      .work-grid > .stack:last-child { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+      .headline h2 { font-size: 42px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">谐</div>
+        <div>
+          <h1>谐影</h1>
+          <p>YanScene / 试验台</p>
+        </div>
+      </div>
+
+      <p class="nav-label">WORKSPACE / 工作区</p>
+      <nav class="nav">
+        <button class="active" data-nav="创作台"><span>01　创作台</span><span>↗</span></button>
+        <button data-nav="方案库"><span>02　方案库</span><span class="nav-count">6</span></button>
+        <button data-nav="模型接入"><span>03　模型接入</span><span>→</span></button>
+        <button data-nav="生成记录"><span>04　生成记录</span><span class="nav-count">2</span></button>
+        <button data-nav="合规说明"><span>05　合规说明</span><span>→</span></button>
+      </nav>
+
+      <div class="sidebar-note">
+        <strong>Local-first / 本地优先</strong>
+        <p>密钥不进入导出文件。人物参考图默认关闭，启用前需确认授权。</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb">
+          <strong>创作台</strong>
+          <span>草稿 / #CLAP-004</span>
+        </div>
+        <div class="top-actions">
+          <div class="api-state" aria-label="API 状态：未配置">API 未配置</div>
+          <button class="ghost-btn" id="savePlan">存为方案</button>
+          <button class="solid-btn" id="exportJson">导出 JSON</button>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <div class="headline">
+          <h2>把 <em>clap</em>，编进<br />「客来铺」的记忆现场。</h2>
+          <div class="headline-meta">PROMPT RECIPE v0.4<br />AUTO-SAVED 14:32</div>
+        </div>
+
+        <div class="work-grid">
+          <div class="stack">
+            <section class="panel" aria-labelledby="seed-title">
+              <div class="panel-head red">
+                <span class="eyebrow" id="seed-title">WORD SEED / 单词种子</span>
+                <span class="step-badge">1</span>
+              </div>
+              <div class="panel-body">
+                <div class="word-card">
+                  <label for="wordInput"><span>ENGLISH WORD</span><span>核心输入</span></label>
+                  <input id="wordInput" value="clap" autocomplete="off" aria-label="英文单词" />
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="meaningInput">原义 <span>MEANING</span></label>
+                    <input id="meaningInput" value="鼓掌；鼓掌欢迎" />
+                  </div>
+                  <div class="field">
+                    <label for="soundInput">中文谐音 <span>SOUND</span></label>
+                    <input id="soundInput" value="客来铺" />
+                  </div>
+                  <div class="field full">
+                    <label for="bridgeInput">记忆解释 <span>BRIDGE</span></label>
+                    <textarea id="bridgeInput">店铺里来了客人，店员鼓掌欢迎</textarea>
+                  </div>
+                </div>
+                <div class="bridge" id="bridgePreview">clap → 客来铺 → 店铺里来了客人，店员鼓掌欢迎</div>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="scene-title">
+              <div class="panel-head blue">
+                <span class="eyebrow" id="scene-title">SCENE DIRECTOR / 场景导演</span>
+                <span class="step-badge">2</span>
+              </div>
+              <div class="panel-body">
+                <div class="segmented" role="group" aria-label="画面类型">
+                  <button class="selected" data-style="真实生活">真实生活</button>
+                  <button data-style="漫画">漫画</button>
+                  <button data-style="黏土">黏土</button>
+                  <button data-style="复古印刷">复古印刷</button>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="moodSelect">情绪 <span>MOOD</span></label>
+                    <select id="moodSelect"><option>积极、喜悦、易记</option><option>轻松、搞怪</option><option>课堂演示</option></select>
+                  </div>
+                  <div class="field">
+                    <label for="ratioSelect">画幅 <span>RATIO</span></label>
+                    <select id="ratioSelect"><option>4:3 课件</option><option>1:1 社媒</option><option>16:9 横版</option></select>
+                  </div>
+                </div>
+                <div class="switch-row">
+                  <div><strong>人物参考图</strong><small>默认不上镜 · 启用前需确认授权</small></div>
+                  <button class="toggle" id="portraitToggle" aria-pressed="false" aria-label="人物参考图：关闭">OFF</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="stack">
+            <section class="panel" aria-labelledby="recipe-title">
+              <div class="panel-head green">
+                <span class="eyebrow" id="recipe-title">PROMPT RECIPE / 提示词配方单</span>
+                <span class="step-badge">3</span>
+              </div>
+              <div class="panel-body">
+                <div class="recipe-intro">
+                  <div>
+                    <h3>每一句，都有来处。</h3>
+                    <p>结构化字段 → 可追溯提示词 · 已编译</p>
+                  </div>
+                  <span class="stamp" id="compileStamp">已编译</span>
+                </div>
+
+                <div class="trace" aria-label="提示词来源追踪">
+                  <div class="trace-item"><span class="trace-label">单词原义</span><span class="trace-text">表现 <mark>鼓掌欢迎</mark> 的清晰动作。</span></div>
+                  <div class="trace-item"><span class="trace-label">谐音桥</span><span class="trace-text">把 <mark>客来铺</mark> 变成“客人来到店铺”的生活情境。</span></div>
+                  <div class="trace-item"><span class="trace-label">场景类型</span><span class="trace-text"><mark id="styleTrace">真实生活</mark>，自然光，动作关系一眼可读。</span></div>
+                  <div class="trace-item"><span class="trace-label">人物策略</span><span class="trace-text" id="portraitTrace">不使用参考人物；采用非特定、不可识别角色。</span></div>
+                </div>
+
+                <div class="prompt-box" id="promptOutput" aria-live="polite"><span class="token-word">【记忆目标】clap＝鼓掌；鼓掌欢迎。</span>
+<span class="token-bridge">【核心情境】一家明亮的街角店铺里来了一位客人，店员面带喜悦地鼓掌欢迎；“客来铺”的谐音关系清晰、自然、易记。</span>
+<span class="token-style">【画面策略】真实生活场景，积极、喜悦，自然光，4:3 课件构图；人物不上镜，不添加画面文字。</span></div>
+
+                <div class="recipe-actions">
+                  <button class="compile-btn" id="compileBtn">重新编译提示词 ↻</button>
+                  <select class="tiny-select" aria-label="提示词语言"><option>中文主提示词</option><option>英文可选提示词</option></select>
+                </div>
+              </div>
+            </section>
+
+            <div class="compliance" aria-live="polite"><strong>安全注记 / SAFE EXPORT</strong>　导出时将自动排除 API Key、请求头与本地参考图数据。</div>
+          </div>
+
+          <div class="stack">
+            <section class="panel" aria-labelledby="generate-title">
+              <div class="panel-head red">
+                <span class="eyebrow" id="generate-title">GENERATION DESK / 生成台</span>
+                <span class="step-badge">4</span>
+              </div>
+              <div class="status-card">
+                <div class="job-status" id="jobStatus" data-state="ready" aria-live="polite">
+                  <div class="job-kicker">JOB #CLAP-004 · OPENAI-COMPATIBLE</div>
+                  <div class="job-main"><strong id="jobTitle">等待执行</strong><span class="stamp" id="jobStamp">READY</span></div>
+                  <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+                </div>
+
+                <div class="queue-title"><span>当前队列 / Queue</span><span>2 ITEMS</span></div>
+                <div class="queue">
+                  <div class="queue-row">
+                    <span class="queue-id">01</span>
+                    <span><strong>clap / 客来铺</strong><small>4:3 · 真实生活 · 当前草稿</small></span>
+                    <span class="queue-state" id="queueState">待执行</span>
+                  </div>
+                  <div class="queue-row">
+                    <span class="queue-id" style="background:var(--green-light)">02</span>
+                    <span><strong>ambulance / 俺不能死</strong><small>1:1 · 漫画 · 已保存方案</small></span>
+                    <span class="queue-state">排队中</span>
+                  </div>
+                </div>
+
+                <div class="action-bar">
+                  <button class="dry-btn" id="dryRunBtn">先做 Dry Run</button>
+                  <button class="generate-btn" id="generateBtn">开始生成 →</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="endpoint-title">
+              <div class="panel-head">
+                <span class="eyebrow" id="endpoint-title">MODEL ENDPOINT / 模型端点</span>
+                <span class="step-badge">!</span>
+              </div>
+              <div class="panel-body">
+                <div class="field">
+                  <label for="modelSelect">供应商 <span>PROVIDER</span></label>
+                  <select id="modelSelect"><option>OpenAI-compatible</option><option>Gemini</option><option>自定义 HTTP</option></select>
+                </div>
+                <div class="bridge" style="background:var(--yellow); margin-top:10px">尚未配置 API Key。仍可编译提示词与执行 Dry Run。</div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const state = {
+      style: '真实生活',
+      portrait: false,
+      running: false,
+      timer: null
+    };
+
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+    function showToast(message) {
+      const toast = $('#toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    function safeText(value) {
+      const node = document.createElement('span');
+      node.textContent = value;
+      return node.innerHTML;
+    }
+
+    function updateBridge() {
+      const word = $('#wordInput').value.trim() || '—';
+      const sound = $('#soundInput').value.trim() || '—';
+      const bridge = $('#bridgeInput').value.trim() || '等待补充记忆解释';
+      $('#bridgePreview').textContent = `${word} → ${sound} → ${bridge}`;
+      $('#compileStamp').textContent = '待编译';
+      $('#compileStamp').style.background = 'var(--yellow)';
+    }
+
+    function compilePrompt() {
+      const word = safeText($('#wordInput').value.trim() || '未命名单词');
+      const meaning = safeText($('#meaningInput').value.trim() || '待补充原义');
+      const sound = safeText($('#soundInput').value.trim() || '待补充谐音');
+      const bridge = safeText($('#bridgeInput').value.trim() || '待补充记忆解释');
+      const mood = safeText($('#moodSelect').value);
+      const ratio = safeText($('#ratioSelect').value);
+      const portrait = state.portrait
+        ? '使用已授权参考人物，保持身份特征准确；'
+        : '人物不上镜，不使用参考人物；';
+
+      $('#promptOutput').innerHTML = `<span class="token-word">【记忆目标】${word}＝${meaning}。</span>\n<span class="token-bridge">【核心情境】${bridge}；让“${sound}”与单词发音的联系清晰、自然、易记。</span>\n<span class="token-style">【画面策略】${state.style}场景，${mood}，${ratio}构图；${portrait}不添加画面文字。</span>`;
+      $('#styleTrace').textContent = state.style;
+      $('#compileStamp').textContent = '已编译';
+      $('#compileStamp').style.background = 'var(--green-light)';
+      showToast('提示词已重新编译，4 个来源片段可追溯。');
+    }
+
+    function setJob(stateName, title, stamp, progress, queueLabel) {
+      const card = $('#jobStatus');
+      card.dataset.state = stateName;
+      $('#jobTitle').textContent = title;
+      $('#jobStamp').textContent = stamp;
+      $('#progressBar').style.width = `${progress}%`;
+      $('#queueState').textContent = queueLabel;
+    }
+
+    $$('.segmented button').forEach((button) => {
+      button.addEventListener('click', () => {
+        $$('.segmented button').forEach((item) => item.classList.remove('selected'));
+        button.classList.add('selected');
+        state.style = button.dataset.style;
+        $('#styleTrace').textContent = state.style;
+        $('#compileStamp').textContent = '待编译';
+        $('#compileStamp').style.background = 'var(--yellow)';
+      });
+    });
+
+    $('#portraitToggle').addEventListener('click', () => {
+      state.portrait = !state.portrait;
+      const toggle = $('#portraitToggle');
+      toggle.classList.toggle('on', state.portrait);
+      toggle.textContent = state.portrait ? '' : 'OFF';
+      toggle.setAttribute('aria-pressed', String(state.portrait));
+      toggle.setAttribute('aria-label', `人物参考图：${state.portrait ? '开启' : '关闭'}`);
+      $('#portraitTrace').textContent = state.portrait
+        ? '仅使用已授权参考人物；生成前再次确认授权。'
+        : '不使用参考人物；采用非特定、不可识别角色。';
+      $('#compileStamp').textContent = '待编译';
+      if (state.portrait) showToast('人物参考已开启：正式生成前需完成肖像授权确认。');
+    });
+
+    ['#wordInput', '#meaningInput', '#soundInput', '#bridgeInput'].forEach((selector) => {
+      $(selector).addEventListener('input', updateBridge);
+    });
+
+    $('#compileBtn').addEventListener('click', compilePrompt);
+
+    $('#dryRunBtn').addEventListener('click', () => {
+      setJob('success', 'Dry Run 通过', 'VALID', 100, '校验通过');
+      showToast('字段完整、提示词可编译；未调用模型，也未消耗配额。');
+    });
+
+    $('#generateBtn').addEventListener('click', () => {
+      if (state.running) return;
+      state.running = true;
+      setJob('running', '正在检查配置', '01 / 03', 22, '检查配置');
+      window.setTimeout(() => setJob('running', '正在编译请求', '02 / 03', 58, '编译请求'), 700);
+      window.setTimeout(() => {
+        setJob('ready', 'API 未配置', 'BLOCKED', 58, '等待配置');
+        state.running = false;
+        showToast('生成已暂停：请先到「模型接入」配置 API Key。');
+      }, 1500);
+    });
+
+    $$('.nav button:not(.active)').forEach((button) => {
+      button.addEventListener('click', () => showToast(`${button.dataset.nav}：本方向稿聚焦创作台，入口已预留。`));
+    });
+
+    $('#savePlan').addEventListener('click', () => showToast('已将「clap / 客来铺」保存为本地方案。'));
+    $('#exportJson').addEventListener('click', () => showToast('安全导出已准备：API Key 与本地图片数据已排除。'));
+  </script>
+</body>
+</html>

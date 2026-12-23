@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>谐影 YanScene · 现实标杆迁移方向</title>
+  <!--
+    设计方向 2：现实标杆迁移
+    假设：
+    - 这是教研团队在桌面端使用的创作台，主要观看距离约 1 米。
+    - 成熟语言学习产品值得迁移的是“短任务—即时判断—下一步”的节奏，不是品牌色或吉祥物。
+    - 结构化编辑器值得迁移的是“块、来源、版本、可回溯”的心智模型，不复制任何第三方品牌资产。
+    - 本方向聚焦提示词已编译状态；Dry Run 演示生成中与成功状态。
+    - 图片不是本屏的信息必需项；视觉中心是 clap / 客来铺 / 鼓掌欢迎的结构关系。
+
+    设计理由：
+    - 左栏承载方案与步骤，中央做单一学习任务，右栏解释系统如何编译，三栏对应“组织—创作—审计”。
+    - 暖纸白与高对比墨色建立可靠的编辑部气质；番茄红只用于行动和需要注意的差异，粉笔绿只用于正确反馈。
+    - 所有核心提示词片段都能反查来源块，避免“AI 黑盒”。
+  -->
+  <style>
+    :root {
+      --paper: oklch(0.972 0.012 91);
+      --paper-deep: oklch(0.935 0.019 91);
+      --ink: oklch(0.205 0.018 70);
+      --muted: oklch(0.5 0.02 76);
+      --line: oklch(0.82 0.018 83);
+      --red: oklch(0.625 0.215 31);
+      --red-dark: oklch(0.49 0.19 31);
+      --red-soft: oklch(0.93 0.045 27);
+      --green: oklch(0.49 0.085 151);
+      --green-soft: oklch(0.93 0.04 143);
+      --yellow: oklch(0.89 0.145 95);
+      --white: oklch(0.995 0.004 90);
+      --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --serif: Baskerville, "Iowan Old Style", "Songti SC", "Noto Serif CJK SC", serif;
+      --mono: "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+      --shadow: 0 8px 24px oklch(0.2 0.02 70 / 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; min-width: 1024px; height: 100%; background: #d8d5cd; }
+
+    body {
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid var(--yellow);
+      outline-offset: 2px;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      min-width: 1024px;
+      min-height: 700px;
+      background: var(--paper);
+      display: grid;
+      grid-template-rows: 62px minmax(0, 1fr) 34px;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr) 340px;
+      border-bottom: 1px solid var(--ink);
+      background: var(--paper);
+      position: relative;
+      z-index: 5;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 20px;
+      border-right: 1px solid var(--ink);
+      letter-spacing: .02em;
+    }
+
+    .brand-mark {
+      width: 29px;
+      height: 29px;
+      background: var(--red);
+      color: var(--white);
+      display: grid;
+      place-items: center;
+      font-family: var(--serif);
+      font-size: 19px;
+      font-weight: 700;
+      border: 1px solid var(--ink);
+      transform: rotate(-2deg);
+    }
+
+    .brand strong { font-size: 15px; letter-spacing: .08em; }
+    .brand small { display: block; color: var(--muted); font-size: 10px; letter-spacing: .16em; }
+
+    .project-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 24px;
+      min-width: 0;
+    }
+
+    .project-title strong {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 14px;
+    }
+
+    .saved {
+      color: var(--green);
+      font-size: 12px;
+      padding-left: 12px;
+      border-left: 1px solid var(--line);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 0 18px;
+      border-left: 1px solid var(--line);
+    }
+
+    .plain-btn,
+    .primary-btn,
+    .outline-btn {
+      min-height: 36px;
+      border: 1px solid var(--ink);
+      padding: 0 15px;
+      background: var(--paper);
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: .01em;
+      white-space: nowrap;
+      transition: transform 150ms ease, background 150ms ease, color 150ms ease;
+    }
+
+    .plain-btn { border-color: transparent; color: var(--muted); }
+    .plain-btn:hover { color: var(--ink); background: var(--paper-deep); }
+    .outline-btn:hover { background: var(--yellow); }
+    .primary-btn { background: var(--red); color: var(--white); box-shadow: 3px 3px 0 var(--ink); }
+    .primary-btn:hover { background: var(--red-dark); transform: translate(-1px, -1px); }
+    .primary-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+    .primary-btn[disabled] { cursor: wait; opacity: .68; transform: none; }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 248px minmax(510px, 1fr) 340px;
+    }
+
+    .sidebar {
+      min-height: 0;
+      border-right: 1px solid var(--ink);
+      background: var(--paper-deep);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .side-section { padding: 20px 16px; }
+    .side-section + .side-section { border-top: 1px solid var(--line); }
+    .side-section.grow { flex: 1; min-height: 0; }
+
+    .eyebrow {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .nav-list { display: grid; gap: 4px; margin-top: 12px; }
+
+    .nav-item {
+      width: 100%;
+      min-height: 41px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      font-weight: 650;
+    }
+
+    .nav-item span:last-child { color: var(--muted); font-family: var(--mono); font-size: 10px; }
+    .nav-item:hover { border-color: var(--line); background: var(--paper); }
+    .nav-item.active { color: var(--white); background: var(--ink); border-color: var(--ink); }
+    .nav-item.active span:last-child { color: var(--yellow); }
+
+    .recipe-card {
+      margin-top: 12px;
+      padding: 13px 12px 12px;
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      cursor: pointer;
+      position: relative;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .recipe-card::before {
+      content: "当前";
+      position: absolute;
+      right: 8px;
+      top: 8px;
+      background: var(--yellow);
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .recipe-word {
+      font-family: var(--serif);
+      font-size: 27px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .recipe-bridge { margin-top: 8px; font-size: 13px; }
+
+    .recipe-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 12px;
+      padding-top: 9px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .step-list { margin: 12px 0 0; padding: 0; list-style: none; }
+
+    .step-button {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      min-height: 43px;
+      padding: 0 8px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .step-button:hover { background: var(--paper); }
+    .step-button.active { background: var(--white); }
+    .step-num { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .step-button.done .step-num { color: var(--green); }
+    .step-button.active .step-num { color: var(--red); font-weight: 800; }
+    .step-name { font-weight: 650; }
+    .step-status { color: var(--green); font-size: 11px; }
+    .step-button.active .step-status { color: var(--red); }
+
+    .left-footnote {
+      margin-top: auto;
+      padding: 13px 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .editor {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      background:
+        linear-gradient(90deg, transparent 0, transparent 49px, oklch(0.87 0.025 27) 50px, transparent 51px),
+        var(--paper);
+      scrollbar-width: thin;
+    }
+
+    .editor-inner {
+      width: min(100%, 800px);
+      margin: 0 auto;
+      padding: 26px 48px 54px;
+    }
+
+    .lesson-progress {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 24px;
+    }
+
+    .progress-part { height: 4px; background: var(--line); position: relative; }
+    .progress-part.done { background: var(--green); }
+    .progress-part.active { background: var(--red); }
+
+    .editor-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+    }
+
+    .step-count { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+
+    h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: clamp(58px, 5.2vw, 82px);
+      line-height: .92;
+      letter-spacing: -.035em;
+      text-wrap: balance;
+    }
+
+    .definition {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-top: 13px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .definition strong { color: var(--ink); font-size: 17px; }
+
+    .prompt-question {
+      margin: 28px 0 12px;
+      font-family: var(--serif);
+      font-size: 21px;
+      font-weight: 700;
+      text-wrap: pretty;
+    }
+
+    .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    .choice {
+      min-height: 52px;
+      border: 1px solid var(--ink);
+      background: var(--white);
+      padding: 7px 12px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 16px;
+      font-weight: 750;
+      position: relative;
+    }
+
+    .choice small { display: block; color: var(--muted); font-weight: 500; font-size: 10px; margin-top: 1px; }
+    .choice:hover { background: var(--yellow); }
+    .choice.selected { background: var(--ink); color: var(--white); box-shadow: 3px 3px 0 var(--yellow); }
+    .choice.selected small { color: var(--paper-deep); }
+
+    .feedback {
+      min-height: 79px;
+      margin-top: 12px;
+      border: 1px solid var(--green);
+      background: var(--green-soft);
+      display: grid;
+      grid-template-columns: 35px minmax(0, 1fr) auto;
+      gap: 11px;
+      align-items: center;
+      padding: 12px 13px;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+
+    .feedback[hidden] { display: none; }
+    .feedback-mark {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--green);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: var(--green);
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .feedback strong { display: block; color: var(--green); font-size: 15px; }
+    .feedback p { margin: 1px 0 0; font-size: 12px; text-wrap: pretty; }
+    .feedback .outline-btn { border-color: var(--green); background: transparent; }
+
+    .section-rule {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin: 27px 0 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+
+    .section-rule::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+
+    .block {
+      position: relative;
+      display: grid;
+      grid-template-columns: 95px minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: start;
+      padding: 14px 0;
+      border-top: 1px solid var(--line);
+      scroll-margin-top: 20px;
+      transition: background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .block:last-child { border-bottom: 1px solid var(--line); }
+    .block.is-source {
+      background: var(--yellow);
+      box-shadow: -12px 0 0 var(--yellow), 12px 0 0 var(--yellow);
+    }
+
+    .block-label { padding-top: 3px; }
+    .block-label strong { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .09em; }
+    .block-label span { color: var(--muted); font-size: 10px; }
+    .block-content { min-width: 0; font-size: 15px; }
+    .block-content strong { font-family: var(--serif); font-size: 22px; }
+
+    .edit-field {
+      width: 100%;
+      min-height: 62px;
+      resize: vertical;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      padding: 6px 8px;
+      margin: -6px -8px;
+      line-height: 1.65;
+    }
+
+    .edit-field:hover { border-color: var(--line); background: var(--white); }
+    .edit-field:focus { background: var(--white); border-color: var(--ink); }
+
+    .source-chip {
+      border: 1px solid var(--line);
+      padding: 3px 6px;
+      color: var(--muted);
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 9px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .source-chip:hover { border-color: var(--ink); color: var(--ink); }
+
+    .inspector {
+      min-height: 0;
+      border-left: 1px solid var(--ink);
+      background: var(--white);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      overflow: hidden;
+    }
+
+    .inspector-head {
+      padding: 18px 18px 15px;
+      border-bottom: 1px solid var(--ink);
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .inspector-title { font-family: var(--serif); font-size: 21px; font-weight: 700; line-height: 1.1; }
+    .compile-status { color: var(--green); font-size: 10px; font-family: var(--mono); text-align: right; }
+
+    .inspector-body { min-height: 0; overflow: auto; padding: 17px 18px 22px; scrollbar-width: thin; }
+
+    .formula {
+      margin: 10px 0 19px;
+      padding: 12px;
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      box-shadow: 3px 3px 0 var(--paper-deep);
+      font-size: 13px;
+      line-height: 1.75;
+    }
+
+    .formula-segment {
+      display: inline;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 0 2px 1px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .formula-segment:hover,
+    .formula-segment.active { background: var(--yellow); border-bottom-color: var(--ink); }
+
+    .source-map {
+      display: grid;
+      gap: 0;
+      margin-bottom: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .source-row {
+      display: grid;
+      grid-template-columns: 25px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      min-height: 37px;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+    }
+
+    .source-row code { color: var(--muted); font-family: var(--mono); font-size: 9px; }
+    .source-dot { width: 8px; height: 8px; border: 1px solid var(--ink); background: var(--yellow); }
+
+    .settings-toggle {
+      width: 100%;
+      min-height: 42px;
+      border: 0;
+      border-top: 1px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-weight: 750;
+    }
+
+    .settings-toggle:hover { background: var(--paper); }
+    .settings-toggle span:last-child { font-family: var(--mono); color: var(--muted); }
+
+    .settings { display: grid; gap: 0; overflow: hidden; max-height: 150px; transition: max-height 180ms ease; }
+    .settings.collapsed { max-height: 0; }
+
+    .setting {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 36px;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+    }
+
+    .setting strong { font-size: 11px; }
+    .safe-note { margin-top: 15px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+
+    .run-panel {
+      border-top: 1px solid var(--ink);
+      padding: 13px 18px 15px;
+      background: var(--paper);
+    }
+
+    .run-status {
+      min-height: 18px;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .run-status.success { color: var(--green); }
+    .run-status.working { color: var(--red); }
+    .run-button { width: 100%; min-height: 42px; }
+
+    .statusbar {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr) 340px;
+      background: var(--ink);
+      color: var(--paper-deep);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .025em;
+    }
+
+    .statusbar > div { display: flex; align-items: center; padding: 0 15px; }
+    .statusbar > div + div { border-left: 1px solid oklch(0.4 0.02 70); }
+    .status-center { justify-content: space-between; }
+    .status-right { justify-content: space-between; }
+    .safe { color: oklch(0.8 0.1 145); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 49px;
+      z-index: 20;
+      min-width: 270px;
+      max-width: 420px;
+      transform: translate(-50%, 16px);
+      opacity: 0;
+      pointer-events: none;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--white);
+      padding: 11px 15px;
+      box-shadow: 4px 4px 0 var(--yellow);
+      transition: opacity 160ms ease, transform 160ms ease;
+      font-weight: 650;
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 1180px) {
+      .topbar, .workspace, .statusbar { grid-template-columns: 210px minmax(500px, 1fr) 300px; }
+      .top-actions { gap: 6px; padding: 0 8px; }
+      .top-actions .plain-btn,
+      .top-actions .outline-btn,
+      .top-actions .primary-btn { padding-inline: 10px; font-size: 12px; }
+      .editor-inner { padding-left: 32px; padding-right: 32px; }
+      .choice-grid { grid-template-columns: 1fr; }
+      .choice { min-height: 44px; }
+      .choice small { display: inline; margin-left: 8px; }
+    }
+
+    @media (max-height: 800px) and (max-width: 1180px) {
+      .side-section { padding-top: 14px; padding-bottom: 14px; }
+      .nav-item { min-height: 36px; }
+      .recipe-card { margin-top: 8px; padding-top: 10px; }
+      .recipe-meta { margin-top: 8px; }
+      .left-footnote { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="谐影英语谐音记忆图创作台">
+    <header class="topbar">
+      <div class="brand" aria-label="谐影 YanScene">
+        <div class="brand-mark" aria-hidden="true">谐</div>
+        <div><strong>谐影</strong><small>YANSCENE</small></div>
+      </div>
+      <div class="project-title">
+        <span class="eyebrow">创作台</span>
+        <strong>考研词汇 · 场景记忆卡</strong>
+        <span class="saved">已保存 14:32</span>
+      </div>
+      <div class="top-actions">
+        <button class="plain-btn" type="button" data-toast="版本记录已展开：当前为 v3 · 14:32">版本 v3</button>
+        <button class="outline-btn" type="button" data-toast="已复制一份“clap · 客来铺”方案">复制方案</button>
+        <button class="primary-btn" type="button" id="saveButton">保存方案</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="工作区导航">
+        <section class="side-section">
+          <div class="eyebrow">工作区</div>
+          <nav class="nav-list">
+            <button class="nav-item active" type="button"><span>创作台</span><span>01</span></button>
+            <button class="nav-item" type="button" data-toast="方案库：当前演示聚焦创作台"><span>方案库</span><span>12</span></button>
+            <button class="nav-item" type="button" data-toast="生成记录：最近 3 次任务可追溯"><span>生成记录</span><span>03</span></button>
+            <button class="nav-item" type="button" data-toast="模型接入：API Key 在本机加密保存"><span>模型接入</span><span>02</span></button>
+          </nav>
+        </section>
+
+        <section class="side-section">
+          <div class="eyebrow">当前方案</div>
+          <div class="recipe-card" tabindex="0" role="button" data-toast="当前方案已定位到最后保存版本 v3">
+            <div class="recipe-word">clap</div>
+            <div class="recipe-bridge">客来铺 · 鼓掌欢迎</div>
+            <div class="recipe-meta"><span>真实生活</span><span>4:3</span></div>
+          </div>
+        </section>
+
+        <section class="side-section grow">
+          <div class="eyebrow">配方步骤</div>
+          <ol class="step-list">
+            <li><button class="step-button done" type="button" data-step="1"><span class="step-num">01</span><span class="step-name">单词种子</span><span class="step-status">完成</span></button></li>
+            <li><button class="step-button done active" type="button" data-step="2"><span class="step-num">02</span><span class="step-name">谐音桥接</span><span class="step-status">正在看</span></button></li>
+            <li><button class="step-button done" type="button" data-step="3"><span class="step-num">03</span><span class="step-name">场景导演</span><span class="step-status">完成</span></button></li>
+            <li><button class="step-button" type="button" data-step="4"><span class="step-num">04</span><span class="step-name">提示词检查</span><span class="step-status">待检查</span></button></li>
+          </ol>
+        </section>
+
+        <div class="left-footnote">每一步都会写入来源标记。修改任意字段后，右侧配方会同步标记为待编译。</div>
+      </aside>
+
+      <section class="editor" id="editor" aria-label="谐音桥接编辑区">
+        <div class="editor-inner">
+          <div class="lesson-progress" aria-label="配方进度 3/4">
+            <span class="progress-part done"></span>
+            <span class="progress-part done"></span>
+            <span class="progress-part active"></span>
+            <span class="progress-part"></span>
+          </div>
+
+          <div class="editor-kicker">
+            <span class="eyebrow">谐音桥接</span>
+            <span class="step-count">STEP 2 / 4</span>
+          </div>
+          <h1>clap</h1>
+          <div class="definition"><strong>鼓掌；鼓掌欢迎</strong><span>把声音钩子接回真实动作</span></div>
+
+          <div class="prompt-question">哪一个中文声音最适合作为记忆入口？</div>
+          <div class="choice-grid" role="group" aria-label="选择谐音">
+            <button class="choice" type="button" data-choice="克拉普">克拉普<small>音近，但无场景</small></button>
+            <button class="choice selected" type="button" data-choice="客来铺" aria-pressed="true">客来铺<small>声音与店铺情境相连</small></button>
+            <button class="choice" type="button" data-choice="可拉普">可拉普<small>动作线索较弱</small></button>
+          </div>
+
+          <div class="feedback" id="feedback" aria-live="polite">
+            <div class="feedback-mark" aria-hidden="true">✓</div>
+            <div>
+              <strong>桥接成立</strong>
+              <p>「客来铺」既保留了 clap 的声音节奏，也自然引出“客人来到店铺”的画面。</p>
+            </div>
+            <button class="outline-btn" id="continueButton" type="button">继续检查场景</button>
+          </div>
+
+          <div class="section-rule">结构化记忆配方</div>
+
+          <div class="block" id="block-word" data-block="word">
+            <div class="block-label"><strong>01 · WORD</strong><span>单词种子</span></div>
+            <div class="block-content"><strong>clap</strong></div>
+            <button class="source-chip" type="button" data-source="word">源字段</button>
+          </div>
+
+          <div class="block" id="block-meaning" data-block="meaning">
+            <div class="block-label"><strong>02 · MEANING</strong><span>原义</span></div>
+            <div class="block-content">鼓掌；鼓掌欢迎</div>
+            <button class="source-chip" type="button" data-source="meaning">源字段</button>
+          </div>
+
+          <div class="block" id="block-bridge" data-block="bridge">
+            <div class="block-label"><strong>03 · BRIDGE</strong><span>谐音桥</span></div>
+            <div class="block-content">
+              <textarea class="edit-field" id="bridgeField" aria-label="谐音桥内容">店铺里来了客人，店员鼓掌欢迎</textarea>
+            </div>
+            <button class="source-chip" type="button" data-source="bridge">可编辑</button>
+          </div>
+
+          <div class="block" id="block-scene" data-block="scene">
+            <div class="block-label"><strong>04 · SCENE</strong><span>场景导演</span></div>
+            <div class="block-content">真实生活场景；积极、喜悦、易记；人物不上镜</div>
+            <button class="source-chip" type="button" data-source="scene">3 个约束</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="提示词配方检查">
+        <div class="inspector-head">
+          <div>
+            <div class="eyebrow">编译结果</div>
+            <div class="inspector-title">提示词配方</div>
+          </div>
+          <div class="compile-status" id="compileStatus">已编译<br />4/4 来源</div>
+        </div>
+
+        <div class="inspector-body">
+          <div class="eyebrow">中文主提示词</div>
+          <div class="formula" id="formula">
+            以英文单词 <button class="formula-segment" type="button" data-source="word">clap</button> 为记忆主题，表达
+            <button class="formula-segment" type="button" data-source="meaning">鼓掌欢迎</button>。谐音记忆为“客来铺”：
+            <button class="formula-segment" type="button" data-source="bridge">店铺里来了客人，店员鼓掌欢迎</button>。
+            画面采用 <button class="formula-segment" type="button" data-source="scene">真实生活场景，积极、喜悦、易记，人物不上镜</button>。
+          </div>
+
+          <div class="eyebrow">来源追踪</div>
+          <div class="source-map">
+            <div class="source-row"><span class="source-dot"></span><span>clap</span><code>01.WORD</code></div>
+            <div class="source-row"><span class="source-dot"></span><span>鼓掌欢迎</span><code>02.MEANING</code></div>
+            <div class="source-row"><span class="source-dot"></span><span>客来铺 · 店铺情境</span><code>03.BRIDGE</code></div>
+            <div class="source-row"><span class="source-dot"></span><span>真实生活 · 无人物</span><code>04.SCENE</code></div>
+          </div>
+
+          <button class="settings-toggle" id="settingsToggle" type="button" aria-expanded="true" aria-controls="settingsPanel">
+            <span>生成约束</span><span id="toggleGlyph">−</span>
+          </button>
+          <div class="settings" id="settingsPanel">
+            <div class="setting"><span>画面类型</span><strong>真实场景</strong></div>
+            <div class="setting"><span>画面比例</span><strong>4:3</strong></div>
+            <div class="setting"><span>人物策略</span><strong>不上镜</strong></div>
+          </div>
+
+          <p class="safe-note">Dry Run 只检查字段、来源与脱敏策略，不会向模型端点发送生成请求。</p>
+        </div>
+
+        <div class="run-panel">
+          <div class="run-status" id="runStatus" aria-live="polite">准备就绪 · 4 个片段均可追溯</div>
+          <button class="primary-btn run-button" id="runButton" type="button">执行 Dry Run</button>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="statusbar">
+      <div><span class="safe">● 本地草稿安全</span></div>
+      <div class="status-center"><span>模型端点：未发送</span><span id="wordCount">提示词 69 字</span></div>
+      <div class="status-right"><span>人物：不上镜</span><span>比例 4:3</span></div>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const toast = document.getElementById('toast');
+    let toastTimer;
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    document.querySelectorAll('[data-toast]').forEach((element) => {
+      element.addEventListener('click', () => showToast(element.dataset.toast));
+      element.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') showToast(element.dataset.toast);
+      });
+    });
+
+    const choices = Array.from(document.querySelectorAll('.choice'));
+    const feedback = document.getElementById('feedback');
+    choices.forEach((choice) => {
+      choice.addEventListener('click', () => {
+        choices.forEach((item) => {
+          item.classList.remove('selected');
+          item.setAttribute('aria-pressed', 'false');
+        });
+        choice.classList.add('selected');
+        choice.setAttribute('aria-pressed', 'true');
+        const correct = choice.dataset.choice === '客来铺';
+        feedback.hidden = !correct;
+        if (!correct) showToast('声音接近，但还缺少能承接“鼓掌欢迎”的具体场景');
+      });
+    });
+
+    const stepButtons = Array.from(document.querySelectorAll('.step-button'));
+    const progressParts = Array.from(document.querySelectorAll('.progress-part'));
+    stepButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const step = Number(button.dataset.step);
+        stepButtons.forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+        stepButtons.forEach((item) => {
+          const status = item.querySelector('.step-status');
+          if (item === button) status.textContent = '正在看';
+          else if (Number(item.dataset.step) <= 3) status.textContent = '完成';
+          else status.textContent = '待检查';
+        });
+        progressParts.forEach((part, index) => {
+          part.className = 'progress-part';
+          if (index < step - 1) part.classList.add('done');
+          if (index === step - 1) part.classList.add('active');
+        });
+        if (step === 4) {
+          document.getElementById('runButton').focus();
+          showToast('已定位提示词检查，可执行 Dry Run');
+        } else {
+          showToast('步骤 ' + step + ' 的字段已在当前配方中定位');
+        }
+      });
+    });
+
+    document.getElementById('continueButton').addEventListener('click', () => {
+      stepButtons.find((button) => button.dataset.step === '3').click();
+      document.getElementById('block-scene').classList.add('is-source');
+      setTimeout(() => document.getElementById('block-scene').classList.remove('is-source'), 1100);
+    });
+
+    const sourceControls = Array.from(document.querySelectorAll('[data-source]'));
+    sourceControls.forEach((control) => {
+      control.addEventListener('click', () => {
+        const source = control.dataset.source;
+        const block = document.getElementById('block-' + source);
+        if (!block) return;
+        document.querySelectorAll('.block').forEach((item) => item.classList.remove('is-source'));
+        document.querySelectorAll('.formula-segment').forEach((item) => item.classList.toggle('active', item.dataset.source === source));
+        block.classList.add('is-source');
+        const editor = document.getElementById('editor');
+        const targetTop = Math.max(0, block.offsetTop - editor.clientHeight / 2 + block.clientHeight / 2);
+        editor.scrollTo({ top: targetTop, behavior: 'smooth' });
+        showToast('已追溯到 ' + source.toUpperCase() + ' 来源块');
+        setTimeout(() => block.classList.remove('is-source'), 1400);
+      });
+    });
+
+    const bridgeField = document.getElementById('bridgeField');
+    const compileStatus = document.getElementById('compileStatus');
+    const runStatus = document.getElementById('runStatus');
+    bridgeField.addEventListener('input', () => {
+      compileStatus.innerHTML = '待编译<br />1 处修改';
+      compileStatus.style.color = 'var(--red)';
+      runStatus.textContent = '桥接内容已修改 · 请重新执行 Dry Run';
+      runStatus.className = 'run-status working';
+    });
+
+    const settingsToggle = document.getElementById('settingsToggle');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const toggleGlyph = document.getElementById('toggleGlyph');
+    settingsToggle.addEventListener('click', () => {
+      const collapsed = settingsPanel.classList.toggle('collapsed');
+      settingsToggle.setAttribute('aria-expanded', String(!collapsed));
+      toggleGlyph.textContent = collapsed ? '+' : '−';
+    });
+
+    const runButton = document.getElementById('runButton');
+    runButton.addEventListener('click', () => {
+      runButton.disabled = true;
+      runButton.textContent = '正在检查来源…';
+      runStatus.textContent = '检查 01.WORD → 04.SCENE';
+      runStatus.className = 'run-status working';
+      setTimeout(() => {
+        compileStatus.innerHTML = '已编译<br />4/4 来源';
+        compileStatus.style.color = 'var(--green)';
+        runStatus.textContent = 'Dry Run 通过 · 未发送任何模型请求';
+        runStatus.className = 'run-status success';
+        runButton.disabled = false;
+        runButton.textContent = '再次执行 Dry Run';
+        showToast('检查通过：字段完整、来源可追溯、人物不上镜');
+      }, 900);
+    });
+
+    document.getElementById('saveButton').addEventListener('click', () => {
+      const saved = document.querySelector('.saved');
+      saved.textContent = '刚刚已保存';
+      showToast('方案已保存为 v4');
+    });
+  </script>
+</body>
+</html>
